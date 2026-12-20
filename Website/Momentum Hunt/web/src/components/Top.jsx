@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import { inr } from "../util";
 import { Counter, Logo } from "./bits";
-import { CONFIG, IN_APP } from "../config";
+import { CONFIG } from "../config";
 
 const LINKS = [["#live", "Live calls"], ["#results", "Results"], ["#strategies", "Strategies"], ["#how", "How it works"], ["#risk", "Risk control"], ["#views", "Dashboards"], ["#faq", "FAQ"]];
 
@@ -48,7 +48,7 @@ export function Nav() {
         <a className="brand" href="#top"><Logo /> Momemtum Hunt</a>
         <div className="links">{LINKS.map(([h, t]) => <a key={h} href={h}>{t}</a>)}</div>
         <div className="navr">
-          {IN_APP && <a className="btn main sm" href={CONFIG.dashboardUrl}>Login</a>}
+          <a className="btn main sm" href={CONFIG.dashboardUrl}>Login</a>
           <button className={"burger" + (open ? " x" : "")} aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             <i /><i /><i />
           </button>

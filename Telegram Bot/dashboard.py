@@ -72,6 +72,7 @@ class Dashboard:
         app.router.add_post("/dashboard/password", self.change_password)
         app.router.add_get("/dashboard/clientreq", self.client_requests)
         app.router.add_post("/dashboard/clientreq", self.client_requests)
+        app.router.add_post("/dashboard/people", self.people)
         app.router.add_get("/dashboard/api", self.api)
         app.router.add_post("/dashboard/action", self.action)
         app.router.add_get("/dashboard/backtest", self.backtest)
@@ -490,12 +491,9 @@ class Dashboard:
             return None, f"A client called {name} already exists - add a surname or initial."
         username = ""
         if b.get("login"):
-            username = str(b.get("username", "")).strip().lower()
-            if not re.fullmatch(r"[a-z][a-z0-9._]{2,19}", username):
-                return None, "Login username: 3-20 small letters / digits (. and _ allowed), starting with a letter."
-            if self.users.get(username) or username == "admin" or \
-                    username in {r.get("username") for r in rows if r["status"] == "pending"}:
-                return None, f"The username {username} is taken - choose another."
+            username, err = self._username_check(b.get("username"), rows)
+            if err:
+                return None, err
         return dict(name=name, mobile=mobile, email=email, broker=broker, capital=capital,
                     max_daily_loss=loss, username=username), None
 
@@ -590,6 +588,96 @@ class Dashboard:
                 await self.notify_login(msg)
                 problem = next((p for p in self.bot.exec.problems if r["name"] in p), "") if act == "approve" else ""
                 return _headers(web.json_response({"ok": True, "problem": problem}))
+        return _headers(web.json_response({"error": "unknown action"}, status=400))
+
+    # -------------------------------------------------------- admin adds portfolio owners and clients directly
+    async def send_login(self, u, pw):
+        """the new login to the Logins bot: a note for the admin + a ready-to-forward message for that person"""
+        import users as U
+        who = M.escape(u.get("name") or u["username"])
+        await self.notify_login(f"\U0001F511 <b>New login</b> for {who} ({U.ROLE_LABEL[u['role']]}).\n"
+                                "Forward the next message to that person only.")
+        await self.notify_login(f"<b>Momemtum Hunt - your dashboard login</b>\nHello {who},\n\n"
+                                f"\U0001F310 Login: {U.LOGIN_URL}\n\U0001F464 Username: <code>{u['username']}</code>\n"
+                                f"\U0001F512 Password: <code>{pw}</code>\n\n"
+                                f"\U0001F4F1 Android app: {U.APP_URL} (open it, tap Login)\n"
+                                "\U0001F34E iPhone: open the login link in Safari, Share, Add to Home Screen\n\n"
+                                "After you log in, tap <b>Change password</b> at the top to set your own password. "
+                                "Do not share your login with anyone.")
+
+    def _username_check(self, raw, rows=()):
+        username = str(raw or "").strip().lower()
+        if not re.fullmatch(r"[a-z][a-z0-9._]{2,19}", username):
+            return None, "Login username: 3-20 small letters / digits (. and _ allowed), starting with a letter."
+        if self.users.get(username) or username == "admin" or \
+                username in {r.get("username") for r in rows if r.get("status") == "pending"}:
+            return None, f"The username {username} is taken - choose another."
+        return username, None
+
+    async def people(self, req):
+        """admin only: {action:'add_owner', name, username} or {action:'add_client', ...client fields, owner, login, username}"""
+        u = self._user(req)
+        if not u or u["role"] != "admin":
+            return _headers(web.json_response({"error": "Only the admin can do this."}, status=403))
+        if req.headers.get("X-Dash") != "1":
+            return _headers(web.json_response({"error": "login"}, status=401))
+        try:
+            b = await req.json()
+        except (json.JSONDecodeError, ValueError):
+            return _headers(web.json_response({"error": "bad request"}, status=400))
+        act, me = b.get("action"), u["username"].lower()
+        async with self._req_lock:
+            rows = await asyncio.to_thread(self._req_read)
+            if act == "add_owner":
+                name = re.sub(r"\s+", " ", str(b.get("name", ""))).strip()
+                if not re.fullmatch(r"[A-Za-z][A-Za-z .'-]{1,59}", name):
+                    return _headers(web.json_response({"error": "Enter the portfolio owner's full name (letters only)."}, status=400))
+                username, err = self._username_check(b.get("username"), rows)
+                if err:
+                    return _headers(web.json_response({"error": err}, status=400))
+                pw = new_password()
+                self.users.reload()
+                x = dict(username=username, role="owner", name=name, client="", password=await asyncio.to_thread(hash_pw, pw),
+                         disabled=False)
+                self.users.users[username] = x
+                self.users.save()
+                log.info("dashboard: %s added portfolio owner %s", me, username)
+                await self.send_login(x, pw)
+                return _headers(web.json_response({"ok": True, "username": username, "password": pw}))
+            if act == "add_client":
+                c, err = await asyncio.to_thread(self._new_client_check, b, rows)
+                if err:
+                    return _headers(web.json_response({"error": err}, status=400))
+                owner = str(b.get("owner", "")).strip().lower()
+                if owner and not ((o := self.users.get(owner)) and o["role"] == "owner"):
+                    return _headers(web.json_response({"error": "Choose a portfolio owner from the list (or Direct)."}, status=400))
+                try:
+                    raw = await asyncio.to_thread(self._clients_raw)
+                except (OSError, ValueError) as ex:
+                    return _headers(web.json_response({"error": f"clients.json can't be read: {type(ex).__name__}"}, status=500))
+                raw.setdefault("clients", []).append(dict(
+                    name=c["name"], broker=c["broker"], portfolio_owner=owner, mode="paper", enabled=True,
+                    capital=c["capital"], max_daily_loss=c["max_daily_loss"], host="", apikey="", product="MIS",
+                    strategies=list(self.NEW_CLIENT_STRATEGIES), mobile=c["mobile"], email=c["email"],
+                    added_by=me, approved=dt.datetime.now().strftime("%Y-%m-%d %H:%M")))
+                await asyncio.to_thread(self._clients_write, raw)
+                self.bot.exec.reload(force=True)
+                pw = None
+                if c["username"]:
+                    pw = new_password()
+                    self.users.reload()
+                    x = dict(username=c["username"], role="client", name=c["name"], client=c["name"],
+                             password=await asyncio.to_thread(hash_pw, pw), disabled=False)
+                    self.users.users[c["username"]] = x
+                    self.users.save()
+                log.info("dashboard: %s added client %s (owner %s)", me, c["name"], owner or "direct")
+                await self.notify_login(f"\U0001F195 <b>Client added</b> by the admin: {M.escape(c['name'])}\n"
+                                        f"Portfolio owner: {M.escape(owner or 'direct')}\nBroker: {M.escape(c['broker'])}\n"
+                                        f"Capital: Rs {c['capital']:,}\nPaper mode - starts with the next signal.")
+                if pw:
+                    await self.send_login(x, pw)
+                problem = next((p for p in self.bot.exec.problems if c["name"] in p), "")
+                return _headers(web.json_response({"ok": True, "username": c["username"], "password": pw, "problem": problem}))
         return _headers(web.json_response({"error": "unknown action"}, status=400))
 
     # -------------------------------------------------------- broker gateways (OpenAlgo), admin only
@@ -1480,17 +1568,24 @@ PAGE_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="view
 <button class="tab" id="t_bt" onclick="tab('bt')">Tested results</button><button class="tab" id="t_enq" onclick="tab('enq')" style="display:none">Enquiries <span class="ecount" id="ecount"></span></button><button class="tab" id="t_brk" onclick="tab('brk')" style="display:none">Brokers</button></div>
 <div class="main">
 <div id="clbox" class="pwbg" style="display:none" onclick="if(event.target===this)clClose()"><form class="card pwcard" id="clform" onsubmit="clSave(event)" style="max-height:92vh;overflow:auto">
-<h2 style="margin:0 0 4px">Add a client</h2><p class="mut" style="margin:0 0 12px;font-size:13px">The admin approves every new client before any trades start. Paper mode.</p>
+<h2 style="margin:0 0 4px">Add a client</h2><p class="mut" id="clsub" style="margin:0 0 12px;font-size:13px">The admin approves every new client before any trades start. Paper mode.</p>
 <input id="cl_name" placeholder="Client full name" maxlength="60" required autocomplete="off">
 <input id="cl_mobile" placeholder="Mobile number" inputmode="tel" maxlength="16" required style="margin-top:8px" autocomplete="off">
 <input id="cl_email" placeholder="Email (optional)" type="email" maxlength="120" style="margin-top:8px" autocomplete="off">
 <select id="cl_broker" required style="width:100%;margin-top:8px;padding:11px 12px;font-size:15px"><option value="">Broker...</option></select>
+<select id="cl_owner" style="display:none;width:100%;margin-top:8px;padding:11px 12px;font-size:15px"></select>
 <input id="cl_capital" placeholder="Trading capital (Rs)" inputmode="numeric" required style="margin-top:8px" oninput="clLots()">
 <div class="mut" id="cl_lots" style="font-size:12px;margin-top:4px"></div>
 <label class="mut" style="display:block;margin-top:10px;font-size:14px"><input type="checkbox" id="cl_login" style="width:auto" onchange="$('cl_user').style.display=this.checked?'':'none'"> Create a dashboard login for this client</label>
 <input id="cl_user" placeholder="Login username (e.g. ramesh)" maxlength="20" autocapitalize="off" spellcheck="false" style="display:none;margin-top:8px" autocomplete="off">
 <p id="clmsg" style="min-height:18px;margin:8px 0;font-size:14px;white-space:pre-wrap"></p>
 <div style="display:flex;gap:8px"><button class="btn on" id="clgo" style="flex:1;padding:11px">Send for approval</button><button type="button" class="btn" onclick="clClose()">Close</button></div></form></div>
+<div id="owbox" class="pwbg" style="display:none" onclick="if(event.target===this)owClose()"><form class="card pwcard" id="owform" onsubmit="owSave(event)">
+<h2 style="margin:0 0 4px">Add a portfolio owner</h2><p class="mut" style="margin:0 0 12px;font-size:13px">They can add their own clients (you approve them) and see only those clients. The login is sent to your Logins bot.</p>
+<input id="ow_name" placeholder="Full name" maxlength="60" required autocomplete="off">
+<input id="ow_user" placeholder="Login username (e.g. arjun)" maxlength="20" required autocapitalize="off" spellcheck="false" style="margin-top:8px" autocomplete="off">
+<p id="owmsg" style="min-height:18px;margin:8px 0;font-size:14px;white-space:pre-wrap"></p>
+<div style="display:flex;gap:8px"><button class="btn on" id="owgo" style="flex:1;padding:11px">Create login</button><button type="button" class="btn" onclick="owClose()">Close</button></div></form></div>
 <div id="pwbox" class="pwbg" style="display:none" onclick="if(event.target===this)pwClose()"><form class="card pwcard" onsubmit="pwSave(event)">
 <h2 style="margin:0 0 4px">Change password</h2><p class="mut" style="margin:0 0 12px;font-size:13px">At least 8 characters, with letters and a number.</p>
 <input type="password" id="pw0" placeholder="Current password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
@@ -1553,16 +1648,16 @@ Zerodha: API key + API secret. Fyers: <b>App ID</b> (ends with <code>-100</code>
 <div class="grid" id="ssum"></div><div class="card" id="strat"></div>
 <div id="emps"></div>
 <div class="top" style="margin-top:18px"><h2 style="margin:0"><span id="ctitle">Client accounts</span> <span class="mut" style="font-size:13px;font-weight:400" id="ltab"></span></h2>
-<button class="btn on" id="addcl" style="display:none" onclick="clOpen()">+ Add client</button></div>
+<div><button class="btn" id="addow" style="display:none" onclick="owOpen()">+ Add portfolio owner</button> <button class="btn on" id="addcl" style="display:none" onclick="clOpen()">+ Add client</button></div></div>
 <div class="grid" id="sum"></div><div class="clients" id="clients"></div></div>
 <div id="own" style="display:none">
 <div class="top" style="margin-top:14px"><h2 style="margin:0">Portfolio owners <span class="mut" style="font-size:13px;font-weight:400" id="ownsub"></span></h2>
-<div><button class="btn small" onclick="ownAll(true)">Open all</button> <button class="btn small" onclick="ownAll(false)">Close all</button></div></div>
+<div><button class="btn small" onclick="ownAll(true)">Open all</button> <button class="btn small" onclick="ownAll(false)">Close all</button> <button class="btn on small" onclick="owOpen()">+ Add portfolio owner</button></div></div>
 <div id="ownlist" style="margin-top:12px"></div></div>
 <div id="cls" style="display:none">
 <div class="top" style="margin-top:14px"><h2 style="margin:0">All clients</h2>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="cfil" onchange="CF=this.value;localStorage.setItem('clsFil',CF);if(LASTD)renderCls(LASTD)"></select>
-<input id="csrch" placeholder="Search name" style="width:170px;padding:6px 10px;font-size:14px" oninput="if(LASTD)renderCls(LASTD)" autocomplete="off"></div></div>
+<input id="csrch" placeholder="Search name" style="width:170px;padding:6px 10px;font-size:14px" oninput="if(LASTD)renderCls(LASTD)" autocomplete="off"> <button class="btn on small" onclick="clOpen()">+ Add client</button></div></div>
 <div class="clients" id="clist" style="margin-top:12px"></div></div></div>
 <aside id="side">
 <div class="card"><div class="row" style="margin:0"><div class="k">Market</div><span class="mut" style="font-size:11px" id="mkas"></span></div><div id="mkidx"><div class="mut" style="font-size:13px">Loading...</div></div></div>
@@ -1599,18 +1694,32 @@ async function reqAct(id,action,name){if(!confirm((action==='approve'?'Approve '
 function clLots(){const c=+($('cl_capital').value||'').replace(/[^0-9]/g,'');let n=0;for(const[k,v]of LOTT)if(c>=k)n=v;
   $('cl_lots').textContent=c?(n?n+' lots per trade at this capital':'Below the lowest step - no trades'):''}
 function clOpen(){$('clgo').style.display='';$('clform').reset();$('cl_user').style.display='none';$('clmsg').textContent='';$('clgo').disabled=false;
+  const A=ROLE==='admin';$('clsub').textContent=A?'Starts right away in paper mode, no approval needed. Go LIVE later from the Brokers tab.':'The admin approves every new client before any trades start. Paper mode.';
+  $('clgo').textContent=A?'Add client':'Send for approval';$('cl_owner').style.display=A?'':'none';
+  if(A)$('cl_owner').innerHTML='<option value="">Portfolio owner: Direct (your own client)</option>'+Object.entries(EMPS).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).map(([k,v])=>`<option value="${esc(k)}">Portfolio owner: ${esc(v)}</option>`).join('');
   $('cl_broker').innerHTML='<option value="">Broker...</option>'+BROKERS.map(b=>`<option>${esc(b)}</option>`).join('');$('clbox').style.display='flex';$('cl_name').focus()}
 function clClose(){$('clbox').style.display='none'}
 async function clSave(e){e.preventDefault();const m=$('clmsg');m.className='mut';m.textContent='Sending...';$('clgo').disabled=true;
   const num=id=>($(id).value||'').replace(/[^0-9.]/g,'');
-  const body={action:'add',name:$('cl_name').value,mobile:$('cl_mobile').value,email:$('cl_email').value,broker:$('cl_broker').value,
+  const A=ROLE==='admin';
+  const body={action:A?'add_client':'add',owner:$('cl_owner').value,name:$('cl_name').value,mobile:$('cl_mobile').value,email:$('cl_email').value,broker:$('cl_broker').value,
     capital:num('cl_capital'),login:$('cl_login').checked,username:$('cl_user').value};
-  try{const r=await fetch('/dashboard/clientreq',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dash':'1'},body:JSON.stringify(body)});
+  try{const r=await fetch(A?'/dashboard/people':'/dashboard/clientreq',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dash':'1'},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.ok){m.className='up';m.textContent='Sent to the admin for approval.'+(j.password?`\n\nClient login (works after approval):\nUsername: ${j.username}\nPassword: ${j.password}\n\nCopy it now - it is shown only once.`:'');
+    if(r.ok&&j.ok&&A){m.className='up';m.textContent='Client added - paper trading starts with the next signal.'+(j.problem?`\n\nNote: ${j.problem}`:'')+(j.password?`\n\nClient login:\nUsername: ${j.username}\nPassword: ${j.password}\n\nAlso sent to your Logins bot.`:'');
+      $('clgo').style.display='none';if(!j.password&&!j.problem)setTimeout(clClose,1800);load()}
+    else if(r.ok&&j.ok){m.className='up';m.textContent='Sent to the admin for approval.'+(j.password?`\n\nClient login (works after approval):\nUsername: ${j.username}\nPassword: ${j.password}\n\nCopy it now - it is shown only once.`:'');
       $('clgo').style.display=j.password?'none':'';if(!j.password)setTimeout(clClose,1800);loadReqs()}
     else{m.className='dn';m.textContent=j.error||'Could not send.';$('clgo').disabled=false}}
   catch(_){m.className='dn';m.textContent='No connection - try again.';$('clgo').disabled=false}}
+function owOpen(){$('owform').reset();$('owmsg').textContent='';$('owgo').disabled=false;$('owgo').style.display='';$('owbox').style.display='flex';$('ow_name').focus()}
+function owClose(){$('owbox').style.display='none'}
+async function owSave(e){e.preventDefault();const m=$('owmsg');m.className='mut';m.textContent='Creating...';$('owgo').disabled=true;
+  try{const r=await fetch('/dashboard/people',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Dash':'1'},
+      body:JSON.stringify({action:'add_owner',name:$('ow_name').value,username:$('ow_user').value})});const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){m.className='up';m.textContent=`Portfolio owner created.\n\nUsername: ${j.username}\nPassword: ${j.password}\n\nAlso sent to your Logins bot - forward it to them.`;$('owgo').style.display='none';load()}
+    else{m.className='dn';m.textContent=j.error||'Could not create.';$('owgo').disabled=false}}
+  catch(_){m.className='dn';m.textContent='No connection - try again.';$('owgo').disabled=false}}
 function pwOpen(){['pw0','pw1','pw2'].forEach(i=>$(i).value='');$('pwmsg').textContent='';$('pwmsg').className='';$('pwbox').style.display='flex';$('pw0').focus()}
 function pwClose(){$('pwbox').style.display='none'}
 async function pwSave(e){e.preventDefault();const m=$('pwmsg'),n=$('pw1').value;m.className='dn';
@@ -1696,9 +1805,10 @@ function setRole(d){EMPS=d.employees||{};SES=d.session||'today';if(d.role==='adm
   $('role').textContent=RT[d.role]||'Dashboard';document.title='Momemtum Hunt - '+(RT[d.role]||'Dashboard');
   const kb=document.querySelector('.btn.red');if(kb&&d.role!=='admin')kb.style.display='none';
   if(d.role==='owner')$('addcl').style.display='';
+  if(d.role==='admin'){$('addcl').style.display='';$('addow').style.display=''}
   if(d.role==='admin'){$('t_live').textContent='Admin panel';$('t_own').style.display='';$('t_cls').style.display='';
     $('ctitle').textContent='All accounts';$('clients').style.display='none';
-    $('reqs').after($('addcl').parentElement,$('sum'),$('emps'));   /* admin panel: totals and owners first, strategy table below */
+    $('reqs').after($('addcl').parentElement.parentElement,$('sum'),$('emps'));   /* admin panel: totals and owners first, strategy table below */
     const sv=localStorage.getItem('dashTab');if(sv==='own'||sv==='cls')tab(sv)}
   if(d.role==='admin'){$('t_enq').style.display='';$('t_brk').style.display='';const sv=localStorage.getItem('dashTab');if(sv==='enq'||sv==='brk')tab(sv)}
   if(d.role==='client'){$('tabs').style.display='none';$('live').style.display='none';$('bt').style.display='none';$('me').style.display=''}
