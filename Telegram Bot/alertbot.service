@@ -1,0 +1,23 @@
+# systemd service - keeps the bot running 24x7 and restarts it after a crash or a server reboot.
+# Install (on the server, as the "ubuntu" user - change User and paths if yours differ):
+#   sudo cp alertbot.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now alertbot
+# Check:   systemctl status alertbot        Logs:   journalctl -u alertbot -f
+[Unit]
+Description=Options trade-alert Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/alertbot
+ExecStart=/home/ubuntu/alertbot/venv/bin/python /home/ubuntu/alertbot/bot.py
+Restart=always
+RestartSec=20
+Environment=TZ=Asia/Kolkata
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

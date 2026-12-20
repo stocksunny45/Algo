@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#070b1a">
+<title>Momentum Hunt - Algorithmic Index Options Trading</title>
+<meta name="description" content="Momentum Hunt runs rule-based algorithms on NIFTY and SENSEX options - executed in your own broker account and tracked live on your dashboard.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff6a3d'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Cpath d='M17 41 L28 30 L34 36 L47 22' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}html{background:#070b1a;color:#eef2ff;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background-color:#070b1a;
+background-image:radial-gradient(1000px 700px at 85% -10%,rgba(255,106,61,.22),transparent 60%),
+radial-gradient(900px 700px at -10% 10%,rgba(124,92,255,.30),transparent 60%),
+radial-gradient(900px 600px at 50% 105%,rgba(56,225,255,.14),transparent 60%);background-repeat:no-repeat}
+a{color:#38e1ff;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+.mut{color:#97a3c7}.up{color:#22e39a}.dn{color:#ff5577}
+.grad{color:#ff8a4c}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){.grad{background:linear-gradient(100deg,#ff6a3d,#ffb547 45%,#38e1ff);
+-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}}
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:rgba(7,11,26,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(148,163,255,.12)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:#fff;letter-spacing:.2px}
+.brand svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 6px 16px rgba(255,106,61,.45))}
+.links{display:flex;gap:22px;font-size:14.5px}.links a{color:#c7d0ee}.links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:11px 18px;font-weight:700;font-size:15px;border:1px solid transparent;cursor:pointer;transition:.18s;white-space:nowrap}
+.btn.main{background:linear-gradient(135deg,#ff6a3d,#ff9f43);color:#fff;box-shadow:0 8px 24px rgba(255,106,61,.38)}
+.btn.main:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(255,106,61,.5)}
+.btn.ghost{border-color:rgba(148,163,255,.28);color:#eef2ff;background:rgba(255,255,255,.04)}.btn.ghost:hover{background:rgba(255,255,255,.1)}
+.btn.wa{background:#22c55e;color:#04210f}
+@media (max-width:900px){.links{display:none}}
+/* hero */
+.hero{padding:84px 0 40px;text-align:center}
+.pill{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:600;color:#ffd1b8;background:rgba(255,106,61,.12);
+border:1px solid rgba(255,106,61,.35);padding:6px 14px;border-radius:999px}
+.pill i{width:8px;height:8px;border-radius:50%;background:#22e39a;box-shadow:0 0 10px #22e39a}
+h1{font-size:clamp(38px,6.4vw,72px);line-height:1.05;margin:22px 0 16px;font-weight:900;letter-spacing:-1.5px}
+.lead{font-size:clamp(17px,2.1vw,20px);color:#b8c2e3;max-width:720px;margin:0 auto 30px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:56px auto 10px;max-width:980px}
+.stat{background:rgba(20,28,56,.62);border:1px solid rgba(148,163,255,.14);border-radius:18px;padding:18px 16px;position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:#ff6a3d}
+.stat:nth-child(2)::before{background:#38e1ff}.stat:nth-child(3)::before{background:#a78bfa}.stat:nth-child(4)::before{background:#22e39a}
+.stat b{display:block;font-size:clamp(22px,3vw,30px);font-weight:900;white-space:nowrap}.stat span{font-size:12.5px;color:#97a3c7;text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+.note{font-size:13px;color:#8190b8;margin-top:12px}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+/* sections */
+section{padding:76px 0}
+.eyebrow{font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ff8a4c}
+h2{font-size:clamp(28px,4vw,44px);line-height:1.12;margin:10px 0 14px;font-weight:850;letter-spacing:-.8px}
+.sub{color:#aab5da;max-width:680px;font-size:17px}
+.card{background:rgba(20,28,56,.62);border:1px solid rgba(148,163,255,.14);border-radius:20px;padding:22px;box-shadow:0 14px 40px rgba(0,0,0,.28)}
+/* results */
+.res{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;margin-top:30px}
+@media (max-width:900px){.res{grid-template-columns:1fr}}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:#aab5da;margin-top:8px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg text{fill:#8190b8;font-size:12px}
+.yr{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid rgba(148,163,255,.12);font-size:17px}.yr b{font-weight:800}
+.kv{display:flex;justify-content:space-between;padding:9px 2px;font-size:15px;color:#c7d0ee}.kv b{color:#fff}
+/* strategies */
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin-top:30px}
+.strat{background:rgba(20,28,56,.62);border:1px solid rgba(148,163,255,.14);border-radius:20px;padding:22px;position:relative;overflow:hidden;transition:.2s}
+.strat:hover{transform:translateY(-3px);border-color:rgba(255,138,76,.45)}
+.strat::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:#38e1ff;opacity:.12;filter:blur(10px)}
+.strat.expiry::after{background:#ff6a3d}
+.strat .tag{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#38e1ff;background:rgba(56,225,255,.1);padding:3px 10px;border-radius:999px}
+.strat.expiry .tag{color:#ffb547;background:rgba(255,181,71,.12)}
+.strat h3{margin:12px 0 6px;font-size:21px}.strat p{color:#aab5da;font-size:15px;margin:0 0 14px;min-height:48px}
+.strat dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}.strat dt{font-size:11.5px;color:#8190b8;text-transform:uppercase;letter-spacing:.7px}
+.strat dd{margin:0;font-weight:800;font-size:17px;white-space:nowrap}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px;counter-reset:s}
+@media (max-width:900px){.steps{grid-template-columns:repeat(2,1fr)}}@media (max-width:560px){.steps{grid-template-columns:1fr}}
+.step{counter-increment:s}.step::before{content:counter(s);display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-weight:900;font-size:18px;
+background:linear-gradient(135deg,#7c5cff,#38e1ff);color:#fff;margin-bottom:12px;box-shadow:0 8px 20px rgba(124,92,255,.4)}
+.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0;color:#aab5da;font-size:15px}
+.lots{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.lots span{font-size:13px;font-weight:700;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,255,.18)}
+/* features */
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:28px}
+.f{display:flex;gap:14px;align-items:flex-start}.f .ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:rgba(255,106,61,.14);border:1px solid rgba(255,106,61,.3)}
+.f h3{margin:0 0 4px;font-size:17px}.f p{margin:0;color:#aab5da;font-size:14.5px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}@media (max-width:860px){.split{grid-template-columns:1fr}}
+.split .card h3{margin:6px 0 10px;font-size:22px}.split ul{margin:0;padding-left:20px;color:#c7d0ee}.split li{margin:6px 0}
+.phone{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+/* faq */
+details{background:rgba(20,28,56,.62);border:1px solid rgba(148,163,255,.14);border-radius:16px;padding:16px 20px;margin:10px 0}
+summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";float:right;color:#ff8a4c;font-size:22px;line-height:1}details[open] summary::after{content:"−"}
+details p{color:#aab5da;margin:10px 0 0}
+/* contact + footer */
+.contact{text-align:center;background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(255,106,61,.18));border:1px solid rgba(255,138,76,.3);border-radius:26px;padding:48px 24px}
+.contact .cta{margin-top:20px}
+footer{padding:36px 0 50px;border-top:1px solid rgba(148,163,255,.12);font-size:13px;color:#8190b8}
+footer .disc{max-width:900px;line-height:1.65}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a3d"/><stop offset="1" stop-color="#ffb547"/></linearGradient></defs>
+    <rect width="64" height="64" rx="16" fill="url(#lg)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="3.5" opacity=".9"/>
+    <path d="M32 9v8M32 47v8M9 32h8M47 32h8" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>
+    <path d="M18 41 L28 31 L34 37 L46 24" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 23h8v8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Momentum Hunt</a>
+  <div class="links"><a href="#results">Results</a><a href="#strategies">Strategies</a><a href="#how">How it works</a><a href="#risk">Risk control</a><a href="#partners">Partners</a><a href="#faq">FAQ</a></div>
+  <a class="btn ghost" href="%%DASH%%">Client login</a>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <span class="pill"><i></i>Live algos on NIFTY &amp; SENSEX options</span>
+  <h1>Hunt the momentum.<br><span class="grad">Let the algo pull the trigger.</span></h1>
+  <p class="lead">Momentum Hunt runs rule-based strategies on index options and places every trade in <b>your own broker account</b>, with the same entry, stop-loss and trailing exit for every client. Track every rupee live on your dashboard.</p>
+  <div class="cta"><a class="btn main" href="#contact">Start with Momentum Hunt</a><a class="btn ghost" href="#results">See tested results &rarr;</a></div>
+  <div class="stats">
+    <div class="stat"><span>Net P&amp;L, 1 lot</span><b class="up">%%NET%%</b></div>
+    <div class="stat"><span>Trades tested</span><b>%%TRADES%%</b></div>
+    <div class="stat"><span>Win rate</span><b>%%WIN%%</b></div>
+    <div class="stat"><span>Profit factor</span><b>%%PF%%</b></div>
+  </div>
+  <div class="note">All five strategies combined, tested on real historical option prices, Jan 2023 to %%LAST%%, 1 lot per trade, after brokerage and charges. Backtested results, not a promise of future returns.</div>
+</div></header>
+
+<section id="results"><div class="wrap reveal">
+  <div class="eyebrow">Tested results</div>
+  <h2>Four years of real option prices.<br>Every trade counted, the losers too.</h2>
+  <p class="sub">Each strategy was designed on older data and then checked on years it had never seen. Here is the combined growth for one lot per trade, including the bad months.</p>
+  <div class="res">
+    <div class="card"><div id="chart"></div>
+      <div class="legend"><span><i style="background:#fff"></i>All strategies</span><span><i style="background:#38e1ff"></i>Index intraday</span><span><i style="background:#ffb547"></i>Expiry day</span></div></div>
+    <div class="card"><div class="eyebrow" style="font-size:12px">Year by year</div>%%YEARS%%
+      <div style="margin-top:14px">
+        <div class="kv"><span>Worst drawdown</span><b class="dn">%%DD%%</b></div>
+        <div class="kv"><span>Profitable months</span><b>%%MPLUS%%</b></div>
+        <div class="kv"><span>Lots per trade</span><b>1 (scales with capital)</b></div></div></div>
+  </div>
+</div></section>
+
+<section id="strategies" style="padding-top:20px"><div class="wrap reveal">
+  <div class="eyebrow">The strategies</div>
+  <h2>Five hunters. Two hunting grounds.</h2>
+  <p class="sub">Intraday trend strategies work every trading day; expiry strategies wake up on NIFTY and SENSEX expiry days, when moves are fastest.</p>
+  <div class="grid3">%%CARDS%%</div>
+</div></section>
+
+<section id="how"><div class="wrap reveal">
+  <div class="eyebrow">How it works</div>
+  <h2>Your money never leaves your account.</h2>
+  <div class="steps">
+    <div class="card step"><h3>Keep your own broker</h3><p>Your capital stays in your own account with Zerodha, FYERS, Angel One, Upstox, Dhan and other supported brokers. We never hold your money.</p></div>
+    <div class="card step"><h3>Size by capital</h3><p>Lots per trade follow your capital, the same for every strategy.</p>
+      <div class="lots"><span>₹1L &rarr; 2 lots</span><span>₹2L &rarr; 4 lots</span><span>₹8L &rarr; 8 lots</span></div></div>
+    <div class="card step"><h3>The algo trades</h3><p>When a setup appears, the order goes to every linked account within seconds, with the same entry, stop-loss and trailing exit for all.</p></div>
+    <div class="card step"><h3>Watch it live</h3><p>Open positions, live P&amp;L, daily and monthly history on your personal dashboard and phone app. No need to log in to the broker.</p></div>
+  </div>
+</div></section>
+
+<section id="risk" style="padding-top:20px"><div class="wrap reveal">
+  <div class="eyebrow">Risk control</div>
+  <h2>Built to protect capital first.</h2>
+  <div class="feat">
+    <div class="card f"><div class="ic">🛡️</div><div><h3>Stop-loss on every trade</h3><p>No trade is placed without a defined exit.</p></div></div>
+    <div class="card f"><div class="ic">📈</div><div><h3>Trailing stops</h3><p>Profits are locked in step by step as the move runs.</p></div></div>
+    <div class="card f"><div class="ic">⛔</div><div><h3>Daily loss limit</h3><p>Each account stops taking new trades for the day once its limit is hit.</p></div></div>
+    <div class="card f"><div class="ic">⚖️</div><div><h3>Capital-based sizing</h3><p>Position size follows capital, so no account is over-leveraged.</p></div></div>
+    <div class="card f"><div class="ic">🚨</div><div><h3>One-tap exit</h3><p>Every open position can be closed instantly if markets turn wild.</p></div></div>
+    <div class="card f"><div class="ic">🔒</div><div><h3>Private by design</h3><p>Each client sees only their own account. Passwords are encrypted.</p></div></div>
+  </div>
+</div></section>
+
+<section id="partners"><div class="wrap reveal">
+  <div class="eyebrow">Dashboards for everyone</div>
+  <h2>One platform. Every view live.</h2>
+  <div class="split">
+    <div class="card"><div class="eyebrow" style="font-size:12px">For clients</div><h3>Your account, live</h3>
+      <ul><li>Today's P&amp;L, open and closed trades in real time</li><li>This month, since start and return on capital</li>
+        <li>Daily P&amp;L chart and full trade history</li><li>Install it as an app on iPhone or Android</li></ul>
+      <div class="phone"><a class="btn main" href="%%DASH%%">Open my dashboard</a></div></div>
+    <div class="card"><div class="eyebrow" style="font-size:12px">For portfolio owners</div><h3>Grow your own book</h3>
+      <ul><li>Bring your clients onto Momentum Hunt</li><li>Your own dashboard with every client's live P&amp;L</li>
+        <li>Pause or resume new entries for your clients</li><li>Capital and performance of your whole portfolio at a glance</li></ul>
+      <div class="phone"><a class="btn ghost" href="#contact">Become a portfolio owner</a></div></div>
+  </div>
+</div></section>
+
+<section id="faq" style="padding-top:20px"><div class="wrap reveal">
+  <div class="eyebrow">FAQ</div>
+  <h2>Questions, answered.</h2>
+  <details><summary>Do I have to give you my money?</summary><p>No. Your capital stays in your own broker account in your own name. Momentum Hunt only places the strategy's orders through your broker's official API.</p></details>
+  <details><summary>How much capital do I need?</summary><p>The smallest step is ₹1,00,000, which trades 2 lots. ₹2,00,000 trades 4 lots and ₹8,00,000 trades 8 lots. Everyone gets the same entries and exits; only the quantity differs.</p></details>
+  <details><summary>Which brokers are supported?</summary><p>Major Indian brokers with API access, including Zerodha, FYERS, Angel One, Upstox and Dhan. Contact us to confirm yours.</p></details>
+  <details><summary>Can I lose money?</summary><p>Yes. Options trading is risky and there will be losing days, weeks and months. The tested results include a worst drawdown of %%DD%% for one lot. Every trade has a stop-loss and every account has a daily loss limit, but losses are part of trading.</p></details>
+  <details><summary>Are the results real?</summary><p>They are backtests: the strategy rules applied to real historical NIFTY and SENSEX option prices from Jan 2023 to %%LAST%%, after brokerage and charges. Live results can differ because of slippage, fills and changing markets.</p></details>
+  <details><summary>Can I stop any time?</summary><p>Yes. Trading can be paused for your account at any time, and you always keep full control of your broker account.</p></details>
+</div></section>
+
+<section id="contact"><div class="wrap reveal"><div class="contact">
+  <div class="eyebrow">Get started</div>
+  <h2 style="margin-bottom:6px">Ready to join the hunt?</h2>
+  <p class="sub" style="margin:0 auto">Talk to us about your capital, your broker and the strategies that suit you.</p>
+  <div class="cta">%%CONTACT%%</div>
+</div></div></section>
+
+<footer><div class="wrap">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px"><b style="color:#c7d0ee">© %%YEAR%% Momentum Hunt</b><a href="%%DASH%%">Client login</a></div>
+  <p class="disc">%%SEBI%%Investments in securities markets are subject to market risks; read all related documents carefully before investing. Trading in derivatives (futures and options) is highly risky and most individual traders lose money. All performance figures on this website are backtested on historical data, are hypothetical, and do not guarantee future results; actual results may differ due to slippage, brokerage, taxes and market conditions. Nothing on this website is investment advice or a recommendation to buy or sell any security. Consult a SEBI-registered investment adviser before investing.</p>
+</div></footer>
+
+<script>
+const D=%%CHART%%;
+(function(){
+  const W=760,H=320,pl=78,pr=14,pt=14,pb=30,n=D.months.length;
+  const all=[...D.total,...D.intraday,...D.expiry,0],lo=Math.min(...all),hi=Math.max(...all);
+  const X=i=>pl+i/(n-1)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo||1)*(H-pt-pb);
+  const fmt=v=>{const a=Math.abs(v);return (v<0?'-':'')+'₹'+(a>=1e5?(a/1e5).toFixed(a>=1e6?1:2)+'L':a>=1e3?(a/1e3).toFixed(0)+'k':a.toFixed(0))};
+  let g='<defs><linearGradient id="fa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a3d" stop-opacity="0.35"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></linearGradient></defs>';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(148,163,255,.12)"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+  D.months.forEach((m,i)=>{if(m.endsWith('-01')){g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${pt}" y2="${H-pb}" stroke="rgba(148,163,255,.12)"/><text x="${X(i)+4}" y="${H-10}">${m.slice(0,4)}</text>`}});
+  const pts=a=>a.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+  g+=`<polygon fill="url(#fa)" points="${X(0)},${Y(0)} ${pts(D.total)} ${X(n-1)},${Y(0)}"/>`;
+  g+=`<polyline fill="none" stroke="#38e1ff" stroke-width="2" points="${pts(D.intraday)}"/><polyline fill="none" stroke="#ffb547" stroke-width="2" points="${pts(D.expiry)}"/>`;
+  g+=`<polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" points="${pts(D.total)}"/>`;
+  g+=`<circle cx="${X(n-1)}" cy="${Y(D.total[n-1])}" r="5" fill="#fff"/><text x="${X(n-1)-8}" y="${Math.max(16,Y(D.total[n-1])-12)}" text-anchor="end" style="fill:#fff;font-weight:700;font-size:14px">${fmt(D.total[n-1])}</text>`;
+  document.getElementById('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Cumulative tested P&L">${g}</svg>`;
+})();
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;
+document.querySelectorAll('.reveal').forEach(el=>io?io.observe(el):el.classList.add('in'));
+</script>
+</body>
+</html>

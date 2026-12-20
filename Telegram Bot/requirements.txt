@@ -1,0 +1,7 @@
+python-telegram-bot[job-queue]==21.6
+kiteconnect==5.0.1
+aiohttp>=3.9
+pandas>=2.0
+numpy>=1.24
+scipy>=1.10
+reportlab>=4.0

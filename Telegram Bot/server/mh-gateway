@@ -1,0 +1,268 @@
+#!/usr/bin/python3
+"""mh-gateway - create and look after OpenAlgo broker gateways (one per trading account) on this server.
+
+Installed as /usr/local/sbin/mh-gateway (root:root 0755). The bot (user alertbot) may run it through sudo
+(/etc/sudoers.d/mh-gateway), so every argument is checked here and nothing else is ever run.
+
+  mh-gateway list                 -> JSON: every gateway with its address and whether it runs
+  mh-gateway create SLUG          -> JSON: new gateway + its admin password (shown to the caller once)
+  mh-gateway restart SLUG         -> JSON: ok
+
+Gateway 0 is the first install (/opt/openalgo, service openalgo, https://momemtumhunt.com:8443).
+Gateway n (1..MAX_GW) lives in /opt/openalgo-gw/SLUG, service openalgo-gw@SLUG, local port 5100+n,
+public https://momemtumhunt.com:(8443+n). They share the first install's Python environment and skip the
+market-data streamer (not needed to place orders) to save memory.
+"""
+import json, os, re, secrets, string, subprocess, sys, time, urllib.request
+
+DOMAIN = "momemtumhunt.com"
+BASE = "/opt/openalgo"
+GW_ROOT = "/opt/openalgo-gw"
+REG = "/etc/mh-gateways.json"
+CADDY_DIR = "/etc/caddy/gateways"
+CADDYFILE = "/etc/caddy/Caddyfile"
+UNIT = "/etc/systemd/system/openalgo-gw@.service"
+MAX_GW = 6
+MIN_FREE_MB = 650
+SLUG_RE = re.compile(r"[a-z][a-z0-9]{1,15}")
+
+
+def out(obj, code=0):
+    print(json.dumps(obj))
+    sys.exit(code)
+
+
+def fail(msg):
+    out({"ok": False, "error": msg}, 1)
+
+
+def run(*cmd, check=True, **kw):
+    return subprocess.run(cmd, check=check, capture_output=True, text=True, **kw)
+
+
+def reg_read():
+    try:
+        return json.load(open(REG))
+    except (OSError, ValueError):
+        return {"sunny": {"n": 0, "dir": BASE, "service": "openalgo", "local": "http://127.0.0.1:5000",
+                          "url": f"https://{DOMAIN}:8443", "created": "2026-12-18"}}
+
+
+def reg_write(r):
+    tmp = REG + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(r, f, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, REG)
+
+
+def active(service):
+    return run("systemctl", "is-active", service, check=False).stdout.strip() == "active"
+
+
+def mem_free_mb():
+    for line in open("/proc/meminfo"):
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) // 1024
+    return 0
+
+
+def cmd_list():
+    r = reg_read()
+    gws = [dict(slug=k, url=v["url"], local=v["local"], running=active(v["service"]), created=v.get("created", ""))
+           for k, v in sorted(r.items(), key=lambda kv: kv[1]["n"])]
+    out({"ok": True, "gateways": gws, "free_mb": mem_free_mb(), "max": MAX_GW + 1})
+
+
+def write_env(d, n):
+    """the new gateway's .env from OpenAlgo's sample: fresh secrets, its own ports, no broker keys"""
+    url = f"https://{DOMAIN}:{8443 + n}"
+    s = open(os.path.join(d, ".sample.env")).read()
+    for ph in set(re.findall(r"OPENALGO_PLACEHOLDER_[A-Z_]+", s)):
+        s = s.replace(ph, secrets.token_hex(32))
+    subs = [
+        (r"^BROKER_API_KEY *=.*", "BROKER_API_KEY = ''"),
+        (r"^BROKER_API_SECRET *=.*", "BROKER_API_SECRET = ''"),
+        (r"^BROKER_API_KEY_MARKET *=.*", "BROKER_API_KEY_MARKET = ''"),
+        (r"^BROKER_API_SECRET_MARKET *=.*", "BROKER_API_SECRET_MARKET = ''"),
+        (r"^REDIRECT_URL *=.*", "REDIRECT_URL = ''"),
+        (r"^HOST_SERVER *=.*", f"HOST_SERVER = '{url}'"),
+        (r"^FLASK_PORT *=.*", f"FLASK_PORT='{5100 + n}'"),
+        (r"^WEBSOCKET_PORT *=.*", f"WEBSOCKET_PORT='{8800 + n}'"),
+        (r"^WEBSOCKET_URL *=.*", f"WEBSOCKET_URL='wss://{DOMAIN}:{8443 + n}/ws'"),
+        (r"^ZMQ_PORT *=.*", f"ZMQ_PORT='{5600 + n}'"),
+        (r"^TRUST_PROXY_HEADERS *=.*", "TRUST_PROXY_HEADERS = 'TRUE'"),
+        (r"^FLASK_ENV *=.*", "FLASK_ENV='production'"),
+        (r"^OPENALGO_UPDATE_CHECK *=.*", "OPENALGO_UPDATE_CHECK = 'False'"),
+    ]
+    for a, b in subs:
+        s, k = re.subn(a, b, s, flags=re.M)
+        if k != 1:
+            raise RuntimeError(f"setting not found: {a}")
+    s = s.replace("http://127.0.0.1:5000", url)
+    s += "\n# orders only: no market-data streamer in this gateway (saves memory)\nWEBSOCKET_PROXY_MODE='external'\n"
+    if "OPENALGO_PLACEHOLDER_" in s:
+        raise RuntimeError("secret placeholder left")
+    p = os.path.join(d, ".env")
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.write(fd, s.encode())
+    os.close(fd)
+    return url
+
+
+UNIT_TEXT = """[Unit]
+Description=OpenAlgo broker gateway %i (Momemtum Hunt)
+After=network.target
+
+[Service]
+User=openalgo
+Group=openalgo
+WorkingDirectory=/opt/openalgo-gw/%i
+EnvironmentFile=/opt/openalgo-gw/%i/gw.env
+Environment="HOME=/opt/openalgo-gw/%i/tmp"
+Environment="TMPDIR=/opt/openalgo-gw/%i/tmp"
+Environment="NUMBA_CACHE_DIR=/opt/openalgo-gw/%i/tmp/numba_cache"
+Environment="LLVMLITE_TMPDIR=/opt/openalgo-gw/%i/tmp"
+Environment="MPLCONFIGDIR=/opt/openalgo-gw/%i/tmp/matplotlib"
+Environment="OPENBLAS_NUM_THREADS=1"
+Environment="OMP_NUM_THREADS=1"
+Environment="MKL_NUM_THREADS=1"
+Environment="NUMEXPR_NUM_THREADS=1"
+Environment="NUMBA_NUM_THREADS=1"
+ExecStart=/opt/openalgo/.venv/bin/gunicorn --worker-class eventlet -w 1 --bind ${GW_BIND} --timeout 300 --log-level info app:app
+Restart=always
+RestartSec=5
+TimeoutSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+ADMIN_PY = r'''
+import os, sys
+os.chdir(sys.argv[1]); sys.path.insert(0, sys.argv[1])
+from dotenv import load_dotenv
+load_dotenv(os.path.join(sys.argv[1], ".env"), override=True)
+from database.user_db import add_user, find_user_by_username
+from database.auth_db import upsert_api_key
+from blueprints.apikey import generate_api_key
+if find_user_by_username() is not None:
+    print("exists"); sys.exit(0)
+pw = sys.stdin.read().strip()
+if not add_user(sys.argv[2], "admin@momemtumhunt.com", pw, is_admin=True):
+    print("failed"); sys.exit(1)
+upsert_api_key(sys.argv[2], generate_api_key())
+print("created")
+'''
+
+
+def new_password():
+    a = string.ascii_letters + string.digits
+    while True:
+        pw = "".join(secrets.choice(a) for _ in range(12)) + secrets.choice("!@#$%^&*") + secrets.choice(string.digits)
+        if any(c.isupper() for c in pw) and any(c.islower() for c in pw):
+            return pw
+
+
+def caddy_block(slug, n):
+    return (f"# OpenAlgo gateway {slug} (made by mh-gateway)\n{DOMAIN}:{8443 + n} {{\n"
+            f"\treverse_proxy 127.0.0.1:{5100 + n}\n"
+            "\theader {\n\t\tStrict-Transport-Security \"max-age=31536000\"\n\t\tX-Frame-Options DENY\n"
+            "\t\tX-Content-Type-Options nosniff\n\t\t-Server\n\t}\n\tlog {\n\t\toutput discard\n\t}\n}\n")
+
+
+def cmd_create(slug):
+    r = reg_read()
+    if slug in r:
+        fail(f"a gateway called {slug} already exists")
+    used = {v["n"] for v in r.values()}
+    free = [n for n in range(1, MAX_GW + 1) if n not in used]
+    if not free:
+        fail(f"all {MAX_GW + 1} gateway places are used")
+    if mem_free_mb() < MIN_FREE_MB:
+        fail(f"the server has only {mem_free_mb()} MB memory free - a gateway needs about {MIN_FREE_MB} MB")
+    n = free[0]
+    d = os.path.join(GW_ROOT, slug)
+    os.makedirs(GW_ROOT, exist_ok=True)
+    if os.path.exists(d):
+        fail(f"{d} already exists")
+    try:
+        os.makedirs(d)
+        arc = subprocess.run(["git", "-c", f"safe.directory={BASE}", "-C", BASE, "archive", "HEAD"],
+                             check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", d], input=arc, check=True)
+        os.symlink(os.path.join(BASE, ".venv"), os.path.join(d, ".venv"))
+        for sub in ("tmp/numba_cache", "tmp/matplotlib", "db", "log"):
+            os.makedirs(os.path.join(d, sub), exist_ok=True)
+        url = write_env(d, n)
+        with open(os.path.join(d, "gw.env"), "w") as f:
+            f.write(f"GW_BIND=127.0.0.1:{5100 + n}\n")
+        run("chown", "-R", "openalgo:openalgo", d)
+        if not os.path.exists(UNIT) or open(UNIT).read() != UNIT_TEXT:
+            open(UNIT, "w").write(UNIT_TEXT)
+            run("systemctl", "daemon-reload")
+        run("systemctl", "enable", "--now", f"openalgo-gw@{slug}")
+        local = f"http://127.0.0.1:{5100 + n}"
+        for _ in range(60):                                   # first start builds its databases (up to ~1 min)
+            try:
+                urllib.request.urlopen(local + "/", timeout=3)
+                break
+            except Exception:
+                time.sleep(2)
+        else:
+            raise RuntimeError("the gateway did not start - see: journalctl -u openalgo-gw@" + slug)
+        pw = new_password()
+        res = run("sudo", "-u", "openalgo", "env", f"HOME={d}/tmp", os.path.join(d, ".venv/bin/python"), "-c",
+                  ADMIN_PY, d, slug, input=pw)
+        if "created" not in res.stdout:
+            raise RuntimeError("admin login could not be made: " + (res.stdout + res.stderr)[-200:])
+        os.makedirs(CADDY_DIR, exist_ok=True)
+        cf = open(CADDYFILE).read()
+        if f"import {CADDY_DIR}/*.caddy" not in cf:
+            open(CADDYFILE, "a").write(f"\n# broker gateways made from the dashboard (mh-gateway)\nimport {CADDY_DIR}/*.caddy\n")
+        open(os.path.join(CADDY_DIR, f"{slug}.caddy"), "w").write(caddy_block(slug, n))
+        v = run("caddy", "validate", "--config", CADDYFILE, "--adapter", "caddyfile", check=False)
+        if v.returncode:
+            os.remove(os.path.join(CADDY_DIR, f"{slug}.caddy"))
+            raise RuntimeError("web server config check failed")
+        run("systemctl", "reload", "caddy")
+        run("ufw", "allow", f"{8443 + n}/tcp", "comment", f"OpenAlgo {slug}", check=False)
+        r[slug] = dict(n=n, dir=d, service=f"openalgo-gw@{slug}", local=local, url=url,
+                       created=time.strftime("%Y-%m-%d %H:%M"))
+        reg_write(r)
+        out({"ok": True, "slug": slug, "url": url, "local": local, "username": slug, "password": pw})
+    except Exception as ex:                                   # undo a half-made gateway
+        run("systemctl", "disable", "--now", f"openalgo-gw@{slug}", check=False)
+        if os.path.exists(os.path.join(CADDY_DIR, f"{slug}.caddy")):
+            os.remove(os.path.join(CADDY_DIR, f"{slug}.caddy"))
+            run("systemctl", "reload", "caddy", check=False)
+        if d.startswith(GW_ROOT + "/") and os.path.isdir(d):
+            run("rm", "-rf", "--", d, check=False)
+        fail(f"{type(ex).__name__}: {str(ex)[:200]}")
+
+
+def cmd_restart(slug):
+    r = reg_read()
+    if slug not in r:
+        fail("no such gateway")
+    run("systemctl", "restart", r[slug]["service"], check=False)
+    time.sleep(3)
+    out({"ok": True, "running": active(r[slug]["service"])})
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        fail("must run as root")
+    if len(argv) == 1 and argv[0] == "list":
+        return cmd_list()
+    if len(argv) == 2 and argv[0] in ("create", "restart") and SLUG_RE.fullmatch(argv[1]):
+        return cmd_create(argv[1]) if argv[0] == "create" else cmd_restart(argv[1])
+    fail("usage: mh-gateway list | create SLUG | restart SLUG   (SLUG: 2-16 small letters/digits)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

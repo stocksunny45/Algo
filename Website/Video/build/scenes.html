@@ -1,0 +1,169 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#050505;color:#f4f4f5;
+  font-family:"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:radial-gradient(1100px 700px at 10% -10%,rgba(255,91,31,.22),transparent 62%),radial-gradient(900px 600px at 100% 0%,rgba(255,138,61,.10),transparent 60%),#050505}
+#bgfx{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:.55;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,rgba(0,0,0,.75) 55%,#000 100%)}
+#stage{position:absolute;inset:0;z-index:1}
+.fx{opacity:0;will-change:transform,opacity}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+h1{font-size:96px;font-weight:900;letter-spacing:-2px;margin:0;line-height:1.05}
+h2{font-size:64px;font-weight:880;letter-spacing:-1.2px;margin:0 0 18px;line-height:1.08}
+.eyebrow{font-size:24px;font-weight:800;letter-spacing:5px;text-transform:uppercase;color:#ff8a3d;margin-bottom:14px}
+.grad{background:linear-gradient(100deg,#ff5b1f,#ffb547 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:34px;color:#bdbdc4;margin-top:18px}
+.chips{display:flex;gap:18px;margin-top:46px;justify-content:center;flex-wrap:wrap}
+.chip{font-size:28px;font-weight:700;padding:14px 26px;border-radius:999px;background:rgba(255,91,31,.12);border:1.5px solid rgba(255,91,31,.45);color:#ffd1b8}
+.card{background:linear-gradient(180deg,rgba(24,24,27,.86),rgba(12,12,14,.9));border:1.5px solid rgba(255,255,255,.09);border-radius:26px;
+  box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.left{position:absolute;left:120px;top:130px;width:760px}
+.left p{font-size:32px;color:#bdbdc4;line-height:1.45;margin:0}
+.chartbox{position:absolute;right:110px;top:110px;width:900px;height:640px;padding:0;overflow:hidden}
+.flow{position:absolute;left:120px;right:120px;bottom:110px;display:flex;align-items:center;justify-content:center;gap:28px}
+.step{font-size:34px;font-weight:800;padding:22px 38px;border-radius:20px}
+.step small{display:block;font-size:20px;font-weight:600;color:#9a9aa3;margin-top:4px}
+.arrow{font-size:46px;color:#ff8a3d;font-weight:900}
+.tags{display:flex;gap:16px;margin-top:40px}
+.tag{font-size:26px;font-weight:800;padding:12px 22px;border-radius:14px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.1)}
+.tag b{color:#ff5b1f}
+.strats{position:absolute;left:120px;right:120px;top:300px;display:grid;grid-template-columns:repeat(5,1fr);gap:24px}
+.strat{padding:30px 26px;min-height:230px;position:relative;overflow:hidden}
+.strat .k{font-size:17px;font-weight:800;letter-spacing:2px;color:#ff8a3d;text-transform:uppercase}
+.strat h3{font-size:34px;margin:14px 0 10px;line-height:1.1}
+.strat p{font-size:21px;color:#9a9aa3;margin:0}
+.strat::after{content:"";position:absolute;right:-50px;top:-50px;width:150px;height:150px;border-radius:50%;background:#ff5b1f;opacity:.16;filter:blur(18px)}
+.top{position:absolute;left:120px;right:120px;top:120px}
+.legend{position:absolute;left:120px;top:400px;width:720px;display:flex;flex-direction:column;gap:22px}
+.lg{display:flex;gap:18px;align-items:center;font-size:30px;font-weight:700}
+.lg i{flex:none;width:56px;height:6px;border-radius:3px}
+.lg span{display:block;font-size:22px;font-weight:500;color:#9a9aa3}
+.phone{position:absolute;left:50%;top:50%;width:430px;height:900px;margin:-450px 0 0 -215px;border-radius:62px;padding:18px;
+  background:#111114;border:3px solid #2a2a30;box-shadow:0 50px 120px rgba(0,0,0,.7),0 0 90px rgba(255,91,31,.25)}
+.scr{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:#050505}
+.scr img{position:absolute;left:0;top:0;width:100%}
+.notch{position:absolute;top:30px;left:50%;width:120px;height:32px;margin-left:-60px;border-radius:20px;background:#000;z-index:5}
+.tap{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:4px solid #ff8a3d;background:rgba(255,91,31,.25);z-index:6}
+.typed{position:absolute;font-size:17px;color:#f4f4f5;z-index:6;font-family:"Segoe UI",sans-serif}
+.side{position:absolute;width:520px;top:50%;transform:translateY(-50%)}
+.side.l{left:110px}.side.r{right:110px;text-align:right}
+.side .n{font-size:24px;font-weight:800;letter-spacing:3px;color:#ff8a3d}
+.side h3{font-size:44px;margin:8px 0 6px;line-height:1.1}
+.side p{font-size:26px;color:#9a9aa3;margin:0}
+.paper{position:absolute;left:50%;top:50%;width:1320px;margin-left:-660px;transform:translateY(-50%)}
+.paper img{width:100%;border-radius:22px;display:block;border:1.5px solid rgba(255,255,255,.1)}
+.badge{position:absolute;right:-26px;top:-34px;font-size:40px;font-weight:900;letter-spacing:4px;padding:12px 30px;border-radius:16px;
+  background:linear-gradient(135deg,#ff5b1f,#ff9f43);color:#fff;box-shadow:0 14px 40px rgba(255,91,31,.55);transform:rotate(4deg)}
+.url{font-size:46px;font-weight:800;color:#ff8a3d;margin-top:26px;letter-spacing:1px}
+</style></head>
+<body><canvas id="bgfx"></canvas><div id="stage"></div>
+<script src="bgfx.js"></script>
+<script>
+const Q=new URLSearchParams(location.search), S=+Q.get('s')||1, D=+Q.get('d')||20, C=JSON.parse(Q.get('c')||'{}');
+const cue=(n,f)=>C[n]!=null?C[n]:f*D;
+const LOGO=`<svg viewBox="0 0 512 512" width="SIZE" height="SIZE"><defs><radialGradient id="g1" cx="35%" cy="25%" r="90%"><stop offset="0" stop-color="#1f1f22"/><stop offset=".6" stop-color="#121214"/><stop offset="1" stop-color="#070707"/></radialGradient><linearGradient id="g2" x1="226" y1="286" x2="376" y2="136" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4f1f"/><stop offset="1" stop-color="#ffb04d"/></linearGradient><linearGradient id="g3" x1="190" y1="322" x2="290" y2="222" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d4d4d8"/><stop offset="1" stop-color="#ffffff"/></linearGradient><filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs><rect width="512" height="512" rx="116" fill="url(#g1)" stroke="rgba(255,255,255,.12)" stroke-width="5"/><g transform="translate(-7 7)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M226 136H376V286" stroke="#ff5b1f" stroke-width="50" opacity=".6" filter="url(#gl)"/><path d="M150 298H214V362" stroke="#ffffff" stroke-opacity=".35" stroke-width="32"/><path d="M190 222H290V322" stroke="url(#g3)" stroke-width="40"/><path d="M226 136H376V286" stroke="url(#g2)" stroke-width="50"/></g></svg>`;
+const logo=n=>LOGO.replace(/SIZE/g,n);
+const st=document.getElementById('stage');
+// fx elements: data-a = start (fraction of scene), data-k = kind
+const ease=p=>1-Math.pow(1-p,3);
+function fx(t){document.querySelectorAll('.fx').forEach(e=>{const a=e.dataset.c?cue(e.dataset.c,+e.dataset.a||0)+(+e.dataset.dl||0):+e.dataset.a*D, len=+(e.dataset.l||0.6), o=e.dataset.oc?cue(e.dataset.oc,.5)+(+e.dataset.odl||0):e.dataset.o?+e.dataset.o*D:1e9;
+  let p=Math.max(0,Math.min(1,(t-a)/len)); let q=Math.max(0,Math.min(1,(t-o)/0.5)); p=ease(p)*(1-q);
+  const k=e.dataset.k||'up'; e.style.opacity=p;
+  e.style.transform=k==='pop'?`scale(${.82+.18*p})`:k==='left'?`translateX(${-60*(1-p)}px)`:k==='right'?`translateX(${60*(1-p)}px)`:k==='fade'?'none':`translateY(${40*(1-p)}px)`})}
+let draw=()=>{};
+const T0=performance.now();
+window.__tick=()=>{const t=window.__REC?window.__T:(performance.now()-T0)/1000;fx(t);draw(t)};   // recording: exact video time of the frame
+function loop(){if(!window.__REC)window.__tick();requestAnimationFrame(loop)}
+
+// ---------------- price path for charts
+function path(n,seed,drift){let x=seed,v=100,out=[];for(let i=0;i<n;i++){x=(x*9301+49297)%233280;v+=((x/233280)-.5)*2.4+drift;out.push(v)}return out}
+
+if(S===1){
+  st.innerHTML=`<div class="center"><div class="fx" data-k="pop" data-a=".02" data-l="0.9">${logo(220)}</div>
+   <h1 class="fx" data-a=".12" style="margin-top:34px">Momemtum <span class="grad">Hunt</span></h1>
+   <div class="sub fx" data-a=".22">Algo trading, explained</div>
+   <div class="chips"><div class="chip fx" data-c="algo" data-a=".45">What is algo trading</div><div class="chip fx" data-c="dash" data-a=".65">Your dashboard</div></div></div>`;
+}
+if(S===2){
+  st.innerHTML=`<div class="left"><div class="eyebrow fx" data-a=".02">Algo trading</div><h2 class="fx" data-a=".06">Fixed rules,<br><span class="grad">not feelings.</span></h2>
+   <p class="fx" data-c="p" data-a=".16">Entry, stop-loss and exit are decided before the market opens. The computer watches every second and acts the moment a rule is met.</p>
+   <div class="tags"><div class="tag fx" data-k="pop" data-c="fear" data-a=".72"><b>✕</b> No fear</div><div class="tag fx" data-k="pop" data-c="greed" data-a=".78"><b>✕</b> No greed</div><div class="tag fx" data-k="pop" data-c="late" data-a=".84"><b>✕</b> No delay</div></div></div>
+   <div class="card chartbox fx" data-k="fade" data-a=".04"><canvas id="ch" width="900" height="640"></canvas></div>
+   <div class="flow"><div class="step card fx" data-c="rules" data-a=".30">Rules<small>decided in advance</small></div><div class="arrow fx" data-c="order" data-dl="-0.3" data-a=".38">→</div>
+   <div class="step card fx" data-c="order" data-a=".44">Order<small>placed instantly</small></div><div class="arrow fx" data-c="order" data-dl="0.9" data-a=".52">→</div>
+   <div class="step card fx" data-c="order" data-dl="1.2" data-a=".58">Exit<small>by the rule</small></div></div>`;
+  document.querySelector('.flow').style.cssText+=';left:auto;right:110px;width:900px;bottom:170px;gap:16px';
+  document.querySelectorAll('.flow .step').forEach(e=>e.style.cssText='font-size:28px;padding:16px 26px');
+  const cv=document.getElementById('ch'),cx=cv.getContext('2d'),P=path(70,11,.18);
+  draw=t=>{const n=Math.min(P.length,Math.floor(4+t/(D*.55)*P.length));cx.clearRect(0,0,900,640);
+    const lo=Math.min(...P)-3,hi=Math.max(...P)+3,X=i=>40+i*(820/P.length),Y=v=>560-(v-lo)/(hi-lo)*440;
+    cx.strokeStyle='rgba(255,255,255,.06)';for(let g=0;g<5;g++){cx.beginPath();cx.moveTo(30,120+g*110);cx.lineTo(880,120+g*110);cx.stroke()}
+    for(let i=1;i<n;i++){const o=P[i-1],c=P[i],up=c>=o,col=up?'12,128,72':'170,22,44',x=X(i);
+      cx.strokeStyle=`rgba(${col},.95)`;cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+5,Y(Math.max(o,c)+.9));cx.lineTo(x+5,Y(Math.min(o,c)-.9));cx.stroke();
+      cx.fillStyle=`rgba(${col},.85)`;const a=Y(Math.max(o,c)),b=Math.max(a+2,Y(Math.min(o,c)));cx.fillRect(x+1,a,8,b-a)}
+    const ei=22; if(n>ei){const y=Y(P[ei]);cx.fillStyle='#ff8a3d';cx.beginPath();cx.moveTo(X(ei)+5,y+18);cx.lineTo(X(ei)-8,y+40);cx.lineTo(X(ei)+18,y+40);cx.fill();
+      cx.font='bold 22px Segoe UI';cx.fillText('ENTRY',X(ei)-30,y+70)}
+    if(n>50){const y=Y(P[50]);cx.fillStyle='#2ee59d';cx.font='bold 22px Segoe UI';cx.fillText('EXIT',X(50)-14,y-26);cx.beginPath();cx.arc(X(50)+5,y,7,0,7);cx.fill()}}
+}
+if(S===3){
+  const N=[['Intraday','Trend Pullback','Buys the dip inside a trend'],['Intraday','Trend Rider 15m','Rides a confirmed 15-min trend'],['Expiry day','Trending Expiry','Trend moves on expiry day'],['Expiry day','Hero Zero','Fast moves late on expiry'],['Expiry day','Gamma Blast','Sharp expiry-day breakouts']];
+  st.innerHTML=`<div class="top"><div class="eyebrow fx" data-a=".02">How we trade for you</div><h2 class="fx" data-a=".05">Five rule-based strategies on <span class="grad">NIFTY &amp; SENSEX options</span></h2></div>
+   <div class="strats">${N.map((s,i)=>`<div class="card strat fx" data-k="pop" data-a="${.12+i*.06}"><div class="k">${s[0]}</div><h3>${s[1]}</h3><p>${s[2]}</p></div>`).join('')}</div>
+   <div class="flow" style="bottom:120px"><div class="step card fx" data-a=".50">Signal<small>same for every client</small></div><div class="arrow fx" data-a=".56">→</div>
+   <div class="step card fx" data-a=".60" style="border-color:rgba(255,91,31,.6)">Your own broker account<small>entry · stop-loss · trailing exit</small></div><div class="arrow fx" data-a=".68">→</div>
+   <div class="step card fx" data-a=".72">Your dashboard<small>live, every trade</small></div></div>`;
+}
+if(S===4){
+  st.innerHTML=`<div class="top" style="top:100px"><div class="eyebrow fx" data-a=".01">Stop-loss decided first</div><h2 class="fx" data-a=".03">The exit is known <span class="grad">before the entry.</span></h2></div>
+   <div class="legend" style="top:360px"><div class="lg fx" data-c="sl" data-a=".14"><i style="background:#ff4d5e"></i><div>1 · Stop-loss fixed<span>before the position is taken</span></div></div>
+   <div class="lg fx" data-c="entry" data-a=".34"><i style="background:#ff8a3d"></i><div>2 · Entry<span>only when the rule is met</span></div></div>
+   <div class="lg fx" data-c="trail" data-a=".56"><i style="background:#2ee59d"></i><div>3 · Trailing exit<span>follows the price up</span></div></div></div>
+   <div class="card chartbox fx" data-k="fade" data-a=".02" style="top:270px;height:600px"><canvas id="ch" width="900" height="600"></canvas></div>`;
+  const cv=document.getElementById('ch'),cx=cv.getContext('2d');
+  const P=[];let v=100;for(let i=0;i<80;i++){v+=(i<25?Math.sin(i*.7)*.6:Math.sin(i*.9)*1.1+0.55);P.push(v)}
+  const E=26,SL=P[E]-6,tS=cue('sl',.14),tE=cue('entry',.34)+0.3,tT=cue('trail',.56),tEnd=D-0.8;
+  draw=t=>{cx.clearRect(0,0,900,600);const lo=88,hi=Math.max(...P)+4,X=i=>50+i*10,Y=q=>550-(q-lo)/(hi-lo)*470;
+    cx.strokeStyle='rgba(255,255,255,.06)';for(let g=0;g<5;g++){cx.beginPath();cx.moveTo(30,90+g*115);cx.lineTo(880,90+g*115);cx.stroke()}
+    const n=Math.floor(Math.max(1,Math.min(79,t<tE?E*Math.min(1,t/tE):E+(t-tE)/Math.max(1,tEnd-tE)*(79-E))));
+    cx.lineWidth=4;cx.strokeStyle='#e4e4e7';cx.beginPath();for(let i=0;i<=n;i++){i?cx.lineTo(X(i),Y(P[i])):cx.moveTo(X(i),Y(P[i]))}cx.stroke();
+    if(t>tS){const a=Math.min(1,(t-tS)/0.8);cx.setLineDash([14,10]);cx.strokeStyle=`rgba(255,77,94,${a})`;cx.lineWidth=3;cx.beginPath();cx.moveTo(X(E),Y(SL));cx.lineTo(X(E)+560*a,Y(SL));cx.stroke();cx.setLineDash([]);
+      cx.fillStyle=`rgba(255,77,94,${a})`;cx.font='bold 24px Segoe UI';cx.fillText('STOP-LOSS',X(E)+8,Y(SL)+34)}
+    if(n>=E){cx.fillStyle='#ff8a3d';cx.beginPath();cx.arc(X(E),Y(P[E]),11,0,7);cx.fill();cx.font='bold 24px Segoe UI';cx.fillText('ENTRY',X(E)-40,Y(P[E])-26)}
+    if(t>tT&&n>E+2){cx.strokeStyle='#2ee59d';cx.lineWidth=3;cx.beginPath();let tr=SL;for(let i=E;i<=n;i++){tr=Math.max(tr,P[i]-6);i===E?cx.moveTo(X(i),Y(tr)):cx.lineTo(X(i),Y(tr))}cx.stroke();
+      cx.fillStyle='#2ee59d';cx.font='bold 24px Segoe UI';cx.fillText('TRAILING EXIT',Math.min(X(n)-200,680),Y(tr)+36)}}
+}
+if(S===5){
+  const M=JSON.parse(decodeURIComponent(Q.get('m')||'{}'));   // positions measured from the screenshots (fractions)
+  st.innerHTML=`<div class="side l"><div class="n fx" data-a=".03">STEP 1</div><h3 class="fx" data-a=".05">Open the app or website</h3><p class="fx" data-c="app" data-a=".09">momemtumhunt.com</p></div>
+   <div class="side r"><div class="n fx" data-c="login" data-a=".40">STEP 2</div><h3 class="fx" data-c="login" data-dl="0.15" data-a=".42">Tap Login, enter your username and password</h3><p class="fx" data-c="change" data-a=".44">Change your password any time</p></div>
+   <div class="phone fx" data-k="pop" data-a=".0" data-l="0.8" style="height:830px;margin-top:-470px"><div class="scr"><div class="notch"></div><img id="i1" src="ph_site.png"><img id="i2" src="ph_login.png" style="opacity:0">
+   <div class="tap" id="tp" style="opacity:0"></div><div class="typed" id="tu"></div><div class="typed" id="tw"></div></div></div>`;
+  const W=388,H=858,i1=document.getElementById('i1'),i2=document.getElementById('i2'),tp=document.getElementById('tp'),tu=document.getElementById('tu'),tw=document.getElementById('tw');
+  const tL=cue('login',.30)+0.2,tU=cue('user',.46),tP=Math.max(cue('pass',.62),tU+1.3),tB=Math.max(cue('change',.82)-0.6,tP+1.4);
+  const at=(e,p)=>{e.style.left=p[0]*W+'px';e.style.top=p[1]*H+'px'};
+  draw=t=>{
+    const tap=(c,t0)=>{const q=(t-t0)/0.5;if(c&&q>0&&q<1){at(tp,c);tp.style.opacity=1-q;tp.style.transform=`scale(${.6+q})`;return true}return false};
+    const sw=tL+0.45; i1.style.opacity=t<sw?1:Math.max(0,1-(t-sw)/0.35); i2.style.opacity=t<sw?0:Math.min(1,(t-sw)/0.35);
+    if(!tap(M.login,tL)&&!tap(M.user,tU-0.2)&&!tap(M.pass,tP-0.2)&&!tap(M.btn,tB))tp.style.opacity=0;
+    const u='demo.client',nu=t<tU?0:Math.min(u.length,Math.floor((t-tU)/1.0*u.length)),np=t<tP?0:Math.min(10,Math.floor((t-tP)/0.9*10));
+    tu.textContent=u.slice(0,nu);tw.textContent='•'.repeat(np);
+    if(M.user){tu.style.left=(M.user[2]*W)+'px';tu.style.top=(M.user[1]*H-12)+'px';tw.style.left=(M.pass[2]*W)+'px';tw.style.top=(M.pass[1]*H-12)+'px'}}
+}
+if(S===7){
+  st.innerHTML=`<div class="paper fx" data-k="pop" data-a=".01" data-oc="logo" data-odl="-0.7"><img src="paper.png"><div class="badge">PAPER TRADES</div></div>
+   <div class="center" style="margin-top:-60px"><div class="fx" data-k="pop" data-c="logo" data-a=".56">${logo(170)}</div>
+   <h1 class="fx" data-c="logo" data-dl="0.3" data-a=".60" style="margin-top:26px;font-size:84px">Momemtum <span class="grad">Hunt</span></h1>
+   <div class="chips"><div class="chip fx" data-c="c1" data-a=".66">Clear rules</div><div class="chip fx" data-c="c2" data-a=".70">Your own account</div><div class="chip fx" data-c="c3" data-a=".74">Full transparency</div></div>
+   <div class="url fx" data-c="url" data-a=".80">momemtumhunt.com</div></div>`;
+}
+if(S===8){
+  const P=[['01','Fill the enquiry form','on momemtumhunt.com, or contact us directly','s1',.14],['02','We call you','our team explains everything','s2',.40],
+           ['03','Keep your broker account ready','we connect it for you','s3',.57],['04','Get your dashboard login','start with paper trades, go live when ready','s4',.74]];
+  st.innerHTML=`<div class="top" style="text-align:center"><div class="eyebrow fx" data-a=".01">Getting started</div><h2 class="fx" data-a=".03">Ready to start <span class="grad">with us?</span></h2></div>
+   <div class="strats" style="grid-template-columns:repeat(4,1fr);top:340px">${P.map(p=>`<div class="card strat fx" data-k="pop" data-c="${p[3]}" data-a="${p[4]}" style="min-height:300px">
+     <div style="font-size:64px;font-weight:900;color:#ff5b1f;line-height:1">${p[0]}</div><h3 style="margin-top:22px">${p[1]}</h3><p style="font-size:24px">${p[2]}</p></div>`).join('')}</div>`;
+}
+requestAnimationFrame(loop);
+</script></body></html>

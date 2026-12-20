@@ -1,0 +1,55 @@
+# Only the Telegram bot and the website code go to GitHub. Everything else stays on this PC.
+/*
+!/.gitignore
+!/README.md
+!/Telegram Bot/
+!/Website/
+/Website/*
+!/Website/Momentum Hunt/
+!/Website/Video/
+/Website/Video/*
+!/Website/Video/script.md
+!/Website/Video/build/
+/Website/Video/build/*
+!/Website/Video/build/*.py
+!/Website/Video/build/*.pyw
+!/Website/Video/build/scenes.html
+!/Website/Video/build/bgfx.js
+!/Website/Video/build/mk_demo.json
+
+# secrets: never upload
+.env
+.env.*
+!.env.example
+ngrok.yml
+clients.json
+users.json
+*token*.json
+*tokens*.csv
+*.jks
+*.keystore
+*password*.txt
+/Website/Momentum Hunt/android/release/
+
+# runtime data, logs, backups, generated files
+__pycache__/
+venv/
+node_modules/
+dist/
+state/
+*.log
+*.bak*
+*_v1.*
+*.lnk
+/Telegram Bot/replay_data/
+/Telegram Bot/replay_output.txt
+/Telegram Bot/Sample Reports/
+/Telegram Bot/*.pdf
+/Telegram Bot/backtest_results.json
+/Telegram Bot/universe_backup_*.json
+/Telegram Bot/Tested Results.html
+/Telegram Bot/Dashboard.html
+*.apk
+*.mp4
+*.mp3
+*.wav

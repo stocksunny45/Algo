@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="mhBg" cx="35%" cy="25%" r="90%"><stop offset="0" stop-color="#1b2658"/><stop offset=".6" stop-color="#0c1331"/><stop offset="1" stop-color="#070b1a"/></radialGradient>
+<linearGradient id="mhFire" x1="226" y1="286" x2="376" y2="136" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4f3d"/><stop offset="1" stop-color="#ffc24d"/></linearGradient>
+<linearGradient id="mhIce" x1="190" y1="322" x2="290" y2="222" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient>
+<filter id="mhGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+</defs><rect width="512" height="512" fill="url(#mhBg)"/></svg>

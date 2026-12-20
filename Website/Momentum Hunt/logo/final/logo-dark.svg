@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 400"><rect width="1360" height="400" fill="#070b1a"/>
+<svg x="40" y="40" width="320" height="320" viewBox="0 0 512 512"><defs><radialGradient id="mhBg" cx="35%" cy="25%" r="90%"><stop offset="0" stop-color="#1b2658"/><stop offset=".6" stop-color="#0c1331"/><stop offset="1" stop-color="#070b1a"/></radialGradient>
+<linearGradient id="mhFire" x1="226" y1="286" x2="376" y2="136" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4f3d"/><stop offset="1" stop-color="#ffc24d"/></linearGradient>
+<linearGradient id="mhIce" x1="190" y1="322" x2="290" y2="222" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient>
+<filter id="mhGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs><rect width="512" height="512" rx="116" fill="url(#mhBg)"/><g transform="translate(-7 7)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M226 136H376V286" stroke="#ff6a3d" stroke-width="50" opacity=".5" filter="url(#mhGlow)"/>
+<path d="M150 298H214V362" stroke="#38e1ff" stroke-opacity=".45" stroke-width="32"/>
+<path d="M190 222H290V322" stroke="url(#mhIce)" stroke-width="40"/>
+<path d="M226 136H376V286" stroke="url(#mhFire)" stroke-width="50"/></g></svg>
+<defs><linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#ff5a3d"/><stop offset="1" stop-color="#ffc24d"/></linearGradient></defs>
+<text x="408" y="196" font-family="Segoe UI, Inter, Arial, sans-serif" font-weight="800" font-size="116" fill="#eef2ff" textLength="900" lengthAdjust="spacingAndGlyphs">MOMEMTUM</text>
+<text x="410" y="300" font-family="Segoe UI, Inter, Arial, sans-serif" font-weight="800" font-size="92" fill="url(#t)" textLength="440" lengthAdjust="spacing">HUNT</text>
+<text x="884" y="292" font-family="Segoe UI, Inter, Arial, sans-serif" font-weight="600" font-size="30" fill="#97a3c7" textLength="424" lengthAdjust="spacing">HUNT THE MOMENTUM</text></svg>

@@ -1,0 +1,21 @@
+{
+  "name": "momentum-hunt",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/make-data.mjs",
+    "dev": "node scripts/make-data.mjs && vite",
+    "build": "node scripts/make-data.mjs && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

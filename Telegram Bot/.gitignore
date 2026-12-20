@@ -1,0 +1,5 @@
+.env
+clients.json
+state/
+__pycache__/
+venv/

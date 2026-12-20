@@ -1,0 +1,72 @@
+{
+  "_help": [
+    "Copy this file to clients.json (same folder) and fill in your clients. On the server: chmod 600 clients.json",
+    "lot_table: [capital, lots per trade]. A client gets the lots of the highest step its capital reaches",
+    "  (e.g. 5,00,000 -> 4 lots with the table below). Same lots for every strategy; same entry, stop, trail and exit for everyone.",
+    "capital: the client's trading capital in Rs. Below the lowest step = no trades.",
+    "strategies: the strategies this client takes (lots come from capital).",
+    "  Index intraday: Trend Pullback, Trend Rider 15m   (Improved Rules 1h is alert-only, never executed)",
+    "  Expiry days   : Trending Expiry, Hero Zero, Gamma Blast",
+    "  To fix the lots of one strategy by hand use {\"Hero Zero\": 1, \"Trend Pullback\": \"auto\"} instead of a list.",
+    "max_daily_loss: Rs; when the client's closed P&L today reaches minus this, no new entries for the rest of the day (0 = no limit)",
+    "mode: paper = orders only recorded (no broker) | live = real orders via that client's OpenAlgo (needs EXEC_MODE=live in .env too)",
+    "host / apikey: the client's OpenAlgo server address and the API key shown in its OpenAlgo dashboard",
+    "enabled: false = no new entries for this client (open trades still get their exit)",
+    "portfolio_owner: username (from users.py) of the portfolio owner who brought this client - they see it on their dashboard. Empty = your direct client",
+    "The bot re-reads this file when it changes - no restart needed."
+  ],
+  "lot_table": [
+    [
+      100000,
+      2
+    ],
+    [
+      200000,
+      4
+    ],
+    [
+      800000,
+      8
+    ]
+  ],
+  "clients": [
+    {
+      "name": "Sunny",
+      "broker": "Zerodha",
+      "portfolio_owner": "",
+      "mode": "paper",
+      "enabled": true,
+      "capital": 800000,
+      "max_daily_loss": 24000,
+      "host": "http://127.0.0.1:5001",
+      "apikey": "PASTE_OPENALGO_API_KEY",
+      "product": "MIS",
+      "strategies": [
+        "Trend Pullback",
+        "Trend Rider 15m",
+        "Trending Expiry",
+        "Hero Zero",
+        "Gamma Blast"
+      ]
+    },
+    {
+      "name": "Friend A",
+      "broker": "FYERS",
+      "portfolio_owner": "arjun",
+      "mode": "paper",
+      "enabled": true,
+      "capital": 100000,
+      "max_daily_loss": 3000,
+      "host": "http://127.0.0.1:5002",
+      "apikey": "PASTE_OPENALGO_API_KEY",
+      "product": "MIS",
+      "strategies": [
+        "Trend Pullback",
+        "Trend Rider 15m",
+        "Trending Expiry",
+        "Hero Zero",
+        "Gamma Blast"
+      ]
+    }
+  ]
+}
